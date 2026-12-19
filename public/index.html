@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Butibori Nagar Parishad — Smart Water Digital Twin (PS-1.2)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / ICCC Command Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">BNP</div>
+        <div>
+          <h1>Butibori Smart Water Digital Twin <span class="tag">PS-1.2 • AMRUT 2.0 / MJP</span></h1>
+          <p class="subtitle">20.9271° N, 79.0039° E • Vena River &amp; MIDC Corridor • Flow-Monitoring &amp; Demand-Forecasting</p>
+        </div>
+      </div>
+
+      <div class="controls-cluster">
+        <div class="clock-box">
+          <span class="dot-live" id="liveDot"></span>
+          <span id="simClock">Day 1 • 07:30</span>
+          <span class="temp-pill" id="tempPill">33.5°C</span>
+        </div>
+
+        <div class="speed-group">
+          <button class="btn-chip" data-speed="1">1x</button>
+          <button class="btn-chip" data-speed="4">4x</button>
+          <button class="btn-chip" data-speed="12">12x</button>
+          <button class="btn-chip" id="btnPause">Pause</button>
+          <button class="btn-chip" id="btnReset" title="Reset Simulation">Reset</button>
+        </div>
+
+        <div class="mode-switch">
+          <button class="mode-btn active" id="btnBaseline" data-mode="baseline">Baseline (Fixed)</button>
+          <button class="mode-btn ai" id="btnAI" data-mode="ai_optimized">AI Optimized</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Scenario & Time Bar -->
+    <section class="scenario-bar">
+      <div class="scenario-pills">
+        <span class="label">Simulate Event:</span>
+        <button class="sc-pill active" data-scenario="normal">Normal Day</button>
+        <button class="sc-pill" data-scenario="heatwave">Summer Heatwave (44°C)</button>
+        <button class="sc-pill danger" data-scenario="pipe_burst">Pipe Burst (Ward 8)</button>
+        <button class="sc-pill warn" data-scenario="turbidity_spike">Vena Turbidity Spike</button>
+        <button class="sc-pill warn" data-scenario="pump_outage">WTP Pump #2 Trip</button>
+      </div>
+      <div class="scrubber-box">
+        <span class="label">Time of Day:</span>
+        <input type="range" id="timeScrubber" min="0" max="1435" step="15" value="450" />
+      </div>
+    </section>
+
+    <!-- KPI Strip -->
+    <section class="kpi-strip">
+      <div class="kpi-card">
+        <div class="kpi-title">Demand / Supply</div>
+        <div class="kpi-val" id="kpiDemandSupply">-- / -- MLD</div>
+        <div class="kpi-sub" id="kpiWtpOut">WTP: -- MLD • MIDC: -- MLD</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Non-Revenue Water (NRW)</div>
+        <div class="kpi-val" id="kpiNRW">--%</div>
+        <div class="kpi-sub" id="kpiLeakMLD">Leakage: -- MLD</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Water Equity Index</div>
+        <div class="kpi-val" id="kpiEquity">--%</div>
+        <div class="kpi-sub" id="kpiAvgLPCD">Avg: -- LPCD (Norm: 135)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">ESR Total Storage</div>
+        <div class="kpi-val" id="kpiStorage">--%</div>
+        <div class="kpi-sub">4 Overhead Reservoirs (5.5 ML)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Pump Energy &amp; Cost</div>
+        <div class="kpi-val" id="kpiEnergy">-- kWh</div>
+        <div class="kpi-sub" id="kpiCost">₹-- / day</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Tanker Trips Avoided</div>
+        <div class="kpi-val accent-green" id="kpiTankers">-- / day</div>
+        <div class="kpi-sub">Peripheral Ward 4 &amp; Choti Bori</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-bar">
+      <button class="tab-btn active" data-tab="tab-gis">1. Live GIS &amp; SCADA Twin</button>
+      <button class="tab-btn" data-tab="tab-forecast">2. AI Demand Forecasting</button>
+      <button class="tab-btn" data-tab="tab-optimize">3. Allocation &amp; Valve Control</button>
+      <button class="tab-btn" data-tab="tab-nrw">4. NRW &amp; Hydraulic Diagnostics</button>
+      <button class="tab-btn" data-tab="tab-sensors">5. IoT Field Sensors (Live)</button>
+      <button class="tab-btn" data-tab="tab-arch">6. AMRUT 2.0 Architecture &amp; Export</button>
+    </nav>
+
+    <!-- TAB 1: GIS & SCADA -->
+    <main class="tab-panel active" id="tab-gis">
+      <div class="gis-grid">
+        <div class="map-card">
+          <div class="card-header">
+            <h3>Butibori Nagar Parishad — Satellite GIS Hydraulic Twin (Road-Aligned Pipelines)</h3>
+            <div class="view-toggle">
+              <button class="btn-chip active" id="btnSatMode">Satellite Hybrid</button>
+              <button class="btn-chip" id="btnDarkMode">Dark SCADA</button>
+            </div>
+          </div>
+          <div class="legend" style="margin-bottom:2px;">
+            <span><i class="dot src"></i> Vena / WTP / MIDC</span>
+            <span><i class="dot esr"></i> ESR Overhead Tanks</span>
+            <span><i class="dot ok"></i> Nominal</span>
+            <span><i class="dot warn"></i> Tail-End Deficit</span>
+            <span><i class="dot crit"></i> Pipe Burst / Anomaly</span>
+          </div>
+          <div class="map-wrapper">
+            <div id="leafletMap"></div>
+            <canvas id="flowCanvas"></canvas>
+            <div class="cam-presets" id="camPresets">
+              <button class="cam-btn active" data-cam="overview">Overview</button>
+              <button class="cam-btn" data-cam="wtp">WTP &amp; Vena</button>
+              <button class="cam-btn" data-cam="ward4">Ward 4 Tail-End</button>
+              <button class="cam-btn" data-cam="ward8">Ward 8 (Choti Bori)</button>
+              <button class="cam-btn" data-cam="midc">MIDC Corridor</button>
+            </div>
+            <div id="offlineGridNote" class="map-badge">20.9271°N, 79.0039°E • Pipelines routed along real OSM roads • Click any node</div>
+          </div>
+        </div>
+
+        <div class="side-stack">
+          <div class="panel-card">
+            <div class="card-header">
+              <h3>Live Anomaly &amp; Dispatch Feed</h3>
+            </div>
+            <div id="alertsList" class="alerts-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-header">
+              <h3>ESR Overhead Reservoir Levels</h3>
+            </div>
+            <div id="esrGauges" class="esr-grid"></div>
+          </div>
+
+          <div class="panel-card" id="inspectorCard">
+            <div class="card-header">
+              <h3 id="inspectorTitle">Node Telemetry Inspector</h3>
+            </div>
+            <div id="inspectorBody" class="inspector-body">
+              <p class="muted">Click any Ward, ESR, or Source on the map to inspect live pressure, flow, LPCD, and control valves.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 2: FORECASTING -->
+    <main class="tab-panel" id="tab-forecast">
+      <div class="two-col">
+        <div class="panel-card wide">
+          <div class="card-header">
+            <h3>24-Hour Municipal + MIDC Demand Forecast (P10 / P50 / P90 Confidence Bands)</h3>
+            <span class="badge-info">MAPE: 3.4% • Weather-Adjusted</span>
+          </div>
+          <canvas id="forecastCanvas" width="920" height="330"></canvas>
+        </div>
+
+        <div class="panel-card wide">
+          <div class="card-header">
+            <h3>Ward-Level Consumer Mix &amp; CPHEEO 135 LPCD Equity Matrix</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="wardForecastTable">
+              <thead>
+                <tr>
+                  <th>Ward / Zone</th>
+                  <th>Pop (+Floating)</th>
+                  <th>Consumer Mix</th>
+                  <th>Demand (MLD)</th>
+                  <th>Supplied (MLD)</th>
+                  <th>LPCD (Target 135)</th>
+                  <th>Pressure (bar)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 3: OPTIMIZER & VALVES -->
+    <main class="tab-panel" id="tab-optimize">
+      <div class="opt-grid">
+        <div class="panel-card">
+          <div class="card-header">
+            <h3>Motorized Control Valves (MCV) &amp; Pump Dispatch</h3>
+            <button class="btn-chip accent" id="btnAutoOpt">Enable AI Auto-Optimize</button>
+          </div>
+          <div class="pump-controls" id="pumpControls"></div>
+          <div class="valve-sliders" id="valveSliders"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="card-header">
+            <h3>Ward Equity &amp; LPCD Distribution (Target: 135 LPCD)</h3>
+          </div>
+          <div id="lpcdBars" class="lpcd-bars"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 4: NRW & HYDRAULICS -->
+    <main class="tab-panel" id="tab-nrw">
+      <div class="panel-card">
+        <div class="card-header">
+          <h3>Hazen-Williams Pipe Network Hydraulics &amp; NRW Loss Audit</h3>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="pipeTable">
+            <thead>
+              <tr>
+                <th>Pipe ID</th>
+                <th>Route</th>
+                <th>Material (C)</th>
+                <th>Length / Dia</th>
+                <th>Flow (MLD)</th>
+                <th>Velocity (m/s)</th>
+                <th>Head Loss (m)</th>
+                <th>Anomaly / Burst</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 5: IOT FIELD SENSORS -->
+    <main class="tab-panel" id="tab-sensors">
+      <div class="panel-card">
+        <div class="card-header">
+          <h3>Live IoT Field Sensor Network (Ultrasonic Flow • Pressure • Water Quality • Acoustic)</h3>
+          <span class="badge-info">Physically Coupled to Hazen-Williams &amp; Cl₂ Decay</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="sensorTable">
+            <thead>
+              <tr>
+                <th>Sensor ID</th>
+                <th>Type</th>
+                <th>Location</th>
+                <th>Primary Reading</th>
+                <th>Secondary / Kinetics</th>
+                <th>SNR / RSSI / Batt</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 6: ARCHITECTURE & EXPORT -->
+    <main class="tab-panel" id="tab-arch">
+      <div class="arch-grid">
+        <div class="panel-card">
+          <div class="card-header">
+            <h3>End-to-End IoT + Digital Twin Architecture (Butibori)</h3>
+          </div>
+          <div class="arch-layers">
+            <div class="arch-box">
+              <h4>1. Field Sensor &amp; Actuator Layer</h4>
+              <p>Ultrasonic Clamp-on Flowmeters at 4 ESRs, Piezoresistive Pressure Transmitters at ward tail-ends, Vena WTP Turbidity/Cl2 analyzers, and LoRaWAN Motorized Control Valves (MCVs).</p>
+            </div>
+            <div class="arch-box">
+              <h4>2. Telemetry &amp; Edge Gateway (LoRaWAN / NB-IoT)</h4>
+              <p>Solar-backed RTUs polling every 30s with MQTT/TLS ingestion; Minimum Night Flow (01:00–04:00) edge anomaly buffer for burst detection.</p>
+            </div>
+            <div class="arch-box">
+              <h4>3. Hydraulic &amp; AI Forecasting Core</h4>
+              <p>Hazen-Williams steady-state &amp; EPS solver coupled with weather-aware diurnal demand forecasting (P10/P50/P90) and equity-constrained valve optimizer.</p>
+            </div>
+            <div class="arch-box">
+              <h4>4. BNP / MJP Command Dashboard &amp; Export</h4>
+              <p>Real-time GIS SCADA twin, automated MJP field crew dispatch tickets, and AMRUT 2.0 compliance audit exports.</p>
+            </div>
+          </div>
+          <div class="export-row">
+            <button class="mode-btn ai" id="btnExportJSON">Download Simulation Snapshot (JSON)</button>
+            <button class="btn-chip" id="btnExportCSV">Download Ward Audit (CSV)</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>

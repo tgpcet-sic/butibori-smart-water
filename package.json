@@ -1,0 +1,19 @@
+{
+  "name": "butibori-smart-water-twin",
+  "version": "1.0.0",
+  "description": "PS-1.2 Smart Water Supply System Digital Twin, Flow-Monitoring & Demand-Forecasting Framework for Butibori Nagar Parishad (Nagpur, Maharashtra)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "smart-water",
+    "butibori",
+    "digital-twin",
+    "amrut-2.0",
+    "hydraulic-simulation",
+    "demand-forecasting",
+    "nrw"
+  ],
+  "license": "MIT"
+}
